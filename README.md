@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screenshots/logo.png" width="120" alt="ColorAssist logo"/>
+<img src="docs/logo.png" width="280" alt="ColorAssist logo"/>
 
 # ColorAssist
 
@@ -102,8 +102,8 @@ The Advanced-mode sliders edit `k` (strength) and the entries of `E` directly.
 No Visual Studio needed. The C# compiler that ships with Windows is enough:
 
 ```powershell
-# optional: regenerate the icon
-powershell -ExecutionPolicy Bypass -File make-icon.ps1
+# optional: regenerate the logo + icon
+C:WindowsMicrosoft.NETFramework644.0.30319c.exe -nologo make-icon.cs; .make-icon.exe docsogo.png ColorAssist.ico
 
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -target:winexe -optimize `
   -r:Microsoft.CSharp.dll -win32icon:ColorAssist.ico -resource:ColorAssist.ico,ColorAssist.ico `
