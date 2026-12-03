@@ -4,7 +4,7 @@
 
 # ColorAssist
 
-**A lightweight, full-screen protanopia color filter for Windows that lives in your system tray.**
+**A lightweight, full-screen color-blindness filter for Windows (protanopia & deuteranopia) that lives in your system tray.**
 
 [![Release](https://img.shields.io/github/v/release/exexeon/ColorAssist?style=flat-square)](https://github.com/exexeon/ColorAssist/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/exexeon/ColorAssist/total?style=flat-square)](https://github.com/exexeon/ColorAssist/releases)
@@ -18,27 +18,30 @@
 
 ---
 
-ColorAssist helps people with **protanopia (red color blindness)** tell colors apart. It uses
-**daltonization**: it takes the color information a protanope can't see (mostly red) and moves
-it into channels they *can* see. The whole screen is filtered: every app, game, video and website.
+ColorAssist helps people with **protanopia** (red-blind) and **deuteranopia** (green-blind) tell
+colors apart. These are the two most common types of color blindness, together affecting about 1 in 12 men.
+It uses **daltonization**: it takes the red/green color information you can't see and moves it into
+channels you *can* see. The whole screen is filtered: every app, game, video and website.
 
 It uses the **Windows Magnification API**, the same mechanism as Windows' built-in color filters,
 so it's GPU-accelerated, has no noticeable performance cost, and needs no drivers or admin rights.
 
 <div align="center">
-<img src="docs/screenshots/before-after.png" alt="Before and after comparison" width="860"/>
-<br/><sub>Reds and pinks that look grey or dark to a protanope become distinct, bright colors.</sub>
+<img src="docs/screenshots/before-after-protanopia.png" alt="Protanopia before and after" width="860"/>
+<img src="docs/screenshots/before-after-deuteranopia.png" alt="Deuteranopia before and after" width="860"/>
+<br/><sub>Reds and pinks that look grey or muddy become distinct, bright colors. Comparisons are computed with the app's real filter math.</sub>
 </div>
 
 ## ✨ Features
 
 | | |
 |---|---|
-| 🎯 **Protanopia correction** | iPhone-style red/green correction filter, applied to the whole screen |
+| 🧬 **Protanopia & Deuteranopia** | Pick your type from the tray menu. Every mode adapts to it |
+| 🎯 **Color correction** | iPhone-style red/green correction filter, applied to the whole screen |
 | 💗 **Pink Pop mode** | Turns pinks and reds into vivid purple-blue so they're easy to spot |
 | 🎛 **Advanced mode** | Live sliders for strength, red→green, red→blue and red brightness, with test swatches |
 | 💾 **Custom presets** | Save your own presets in a dropdown; delete the ones you made (built-ins are protected) |
-| 👀 **Simulate mode** | Shows others what a protanope sees |
+| 👀 **Simulate mode** | Shows others what you see |
 | ⌨ **Global hotkey** | `Ctrl + Alt + F` toggles the filter from anywhere. Left-clicking the tray icon also toggles it |
 | 🔆 **Clear tray status** | Full-color icon when on, grey icon with a red slash when off |
 | 🚀 **Launch on startup** | One click in the tray menu |
@@ -49,7 +52,7 @@ so it's GPU-accelerated, has no noticeable performance cost, and needs no driver
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/tray-menu.png" alt="Tray menu"/><br/><b>Tray menu:</b> modes, intensity, startup and more</td>
+<td width="50%"><img src="docs/screenshots/tray-menu.png" alt="Tray menu"/><br/><b>Tray menu:</b> color-blindness type, modes, intensity and more</td>
 <td width="50%"><img src="docs/screenshots/presets.png" alt="Advanced mode with presets"/><br/><b>Advanced mode:</b> fine-tune live, save and load presets</td>
 </tr>
 <tr>
@@ -78,6 +81,7 @@ so it's GPU-accelerated, has no noticeable performance cost, and needs no driver
 | Action | How |
 |---|---|
 | Toggle filter | Left-click the tray icon, or `Ctrl + Alt + F` |
+| Choose protanopia / deuteranopia | Right-click → **Color blindness type** |
 | Change mode / intensity | Right-click the tray icon → **Mode** / **Intensity** |
 | Fine-tune | Right-click → **Advanced mode...** |
 | Save a preset | Advanced mode → **Save as...** |
@@ -89,7 +93,7 @@ Settings and presets are stored in `%APPDATA%\ColorAssist\`.
 
 ## 🔬 How it works
 
-1. **Simulate** what a protanope sees using the Machado et al. (2009) protanopia matrix `S`.
+1. **Simulate** what you see using the Machado et al. (2009) protanopia or deuteranopia matrix `S`.
 2. **Compute the error**: the information lost, `in − S·in`.
 3. **Redistribute** that error into visible channels with a routing matrix `E`:
    `out = in + k · E · (in − S·in)`.
@@ -112,7 +116,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -target:winexe -
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome, including support for deuteranopia and tritanopia.
+Issues and pull requests are welcome, for example tritanopia support.
 
 ## 📄 License
 

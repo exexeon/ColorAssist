@@ -1,4 +1,4 @@
-// ColorAssist - full-screen protanopia color filter that lives in the system tray.
+// ColorAssist - full-screen protanopia & deuteranopia color filter that lives in the system tray.
 // Uses the Windows Magnification API (same mechanism as Windows' built-in color filters).
 using System;
 using System.Collections.Generic;
@@ -12,13 +12,13 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using System.Reflection;
 
-[assembly: AssemblyTitle("ColorAssist - Protanopia color filter")]
-[assembly: AssemblyDescription("Full-screen protanopia color filter that lives in the system tray")]
+[assembly: AssemblyTitle("ColorAssist - Protanopia & Deuteranopia color filter")]
+[assembly: AssemblyDescription("Full-screen protanopia & deuteranopia color filter that lives in the system tray")]
 [assembly: AssemblyProduct("ColorAssist")]
 [assembly: AssemblyCompany("Ahmed Asker")]
 [assembly: AssemblyCopyright("Made by Ahmed Asker - github.com/exexeon")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace ColorAssist
 {
@@ -44,7 +44,7 @@ namespace ColorAssist
 
             var pic = new PictureBox { Image = TrayApp.AppIcon(new Size(64, 64)).ToBitmap(), Location = new Point(20, 20), Size = new Size(64, 64) };
             var title = new Label { Text = "ColorAssist", Font = new Font("Segoe UI", 16f, FontStyle.Bold), Location = new Point(100, 18), AutoSize = true };
-            var ver = new Label { Text = "Version 1.1 - protanopia color filter", Location = new Point(102, 52), AutoSize = true, ForeColor = SystemColors.GrayText };
+            var ver = new Label { Text = "Version 1.2 - red/green color filter", Location = new Point(102, 52), AutoSize = true, ForeColor = SystemColors.GrayText };
             var by = new Label { Text = "Made by " + Credits.Author, Location = new Point(102, 80), AutoSize = true };
             var link = new LinkLabel { Text = "github.com/exexeon", Location = new Point(102, 102), AutoSize = true };
             link.LinkClicked += delegate { Credits.OpenGitHub(); };
@@ -55,12 +55,14 @@ namespace ColorAssist
     }
 
     enum FilterMode { Correction, PinkPop, Custom, Simulate }
+    enum CvdType { Protanopia, Deuteranopia }
 
     // ---------------------------------------------------------------- settings
     class Settings
     {
         public bool Enabled = true;
         public FilterMode Mode = FilterMode.Correction;
+        public CvdType Type = CvdType.Protanopia;
         public int Intensity = 100;
         public bool StartMenuOffered = false;          // 0..100 for presets
         // custom/advanced parameters
@@ -88,6 +90,7 @@ namespace ColorAssist
                     {
                         case "Enabled": s.Enabled = v == "1"; break;
                         case "StartMenuOffered": s.StartMenuOffered = v == "1"; break;
+                        case "Type": s.Type = (CvdType)Enum.Parse(typeof(CvdType), v); break;
                         case "Mode": s.Mode = (FilterMode)Enum.Parse(typeof(FilterMode), v); break;
                         case "Intensity": s.Intensity = int.Parse(v, Inv); break;
                         case "Strength": s.Strength = double.Parse(v, Inv); break;
@@ -110,6 +113,7 @@ namespace ColorAssist
                     "Enabled=" + (Enabled ? "1" : "0"),
                     "StartMenuOffered=" + (StartMenuOffered ? "1" : "0"),
                     "Mode=" + Mode,
+                    "Type=" + Type,
                     "Intensity=" + Intensity.ToString(Inv),
                     "Strength=" + Strength.ToString(Inv),
                     "RedToGreen=" + RedToGreen.ToString(Inv),
@@ -124,7 +128,11 @@ namespace ColorAssist
     // ---------------------------------------------------------------- color math
     static class ColorMath
     {
-        // Machado et al. 2009 protanopia simulation (severity 1.0). Column-vector convention: out = S * in
+        // Machado et al. 2009 simulation matrices (severity 1.0). Column-vector convention: out = S * in
+        static readonly double[,] DeutanSim = {
+            {  0.367322,  0.860646, -0.227968 },
+            {  0.280085,  0.672501,  0.047413 },
+            { -0.011820,  0.042940,  0.968881 } };
         static readonly double[,] ProtanSim = {
             {  0.152286,  1.052583, -0.204868 },
             {  0.114503,  0.786281,  0.099216 },
@@ -132,8 +140,11 @@ namespace ColorAssist
 
         // Daltonization: out = in + k * E * (in - S*in)
         // E routes the "error" (what a protanope can't see) into channels they CAN see.
-        public static double[,] Daltonize(double k, double redBoost, double redToGreen, double redToBlue)
+        public static double[,] Sim(CvdType t) { return t == CvdType.Deuteranopia ? DeutanSim : ProtanSim; }
+
+        public static double[,] Daltonize(CvdType t, double k, double redBoost, double redToGreen, double redToBlue)
         {
+            double[,] S = Sim(t);
             double[,] E = {
                 { redBoost,   0, 0 },
                 { redToGreen, 1, 0 },
@@ -141,7 +152,7 @@ namespace ColorAssist
             double[,] IminusS = new double[3, 3];
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 3; c++)
-                    IminusS[r, c] = (r == c ? 1 : 0) - ProtanSim[r, c];
+                    IminusS[r, c] = (r == c ? 1 : 0) - S[r, c];
             double[,] D = new double[3, 3];
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 3; c++)
@@ -153,7 +164,7 @@ namespace ColorAssist
             return D;
         }
 
-        public static double[,] Simulate() { return (double[,])ProtanSim.Clone(); }
+        public static double[,] Simulate(CvdType t) { return (double[,])Sim(t).Clone(); }
 
         public static double[,] Identity() { return new double[,] { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }; }
 
@@ -162,10 +173,10 @@ namespace ColorAssist
             double k = s.Intensity / 100.0;
             switch (s.Mode)
             {
-                case FilterMode.Correction: return Daltonize(k, 0.0, 0.7, 0.7);   // iPhone-like red/green filter
-                case FilterMode.PinkPop:    return Daltonize(k * 1.2, 0.3, -0.5, 1.6); // pinks/reds turn vivid purple-blue
-                case FilterMode.Custom:     return Daltonize(s.Strength, s.RedBoost, s.RedToGreen, s.RedToBlue);
-                case FilterMode.Simulate:   return Simulate();
+                case FilterMode.Correction: return Daltonize(s.Type, k, 0.0, 0.7, 0.7);   // iPhone-like red/green filter
+                case FilterMode.PinkPop:    return Daltonize(s.Type, k * 1.2, 0.3, -0.5, 1.6); // pinks/reds turn vivid purple-blue
+                case FilterMode.Custom:     return Daltonize(s.Type, s.Strength, s.RedBoost, s.RedToGreen, s.RedToBlue);
+                case FilterMode.Simulate:   return Simulate(s.Type);
             }
             return Identity();
         }
@@ -249,7 +260,7 @@ namespace ColorAssist
             dynamic lnk = sh.CreateShortcut(LinkPath);
             lnk.TargetPath = Application.ExecutablePath;
             lnk.WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath);
-            lnk.Description = "ColorAssist - protanopia color filter";
+            lnk.Description = "ColorAssist - protanopia & deuteranopia color filter";
             lnk.IconLocation = Application.ExecutablePath + ",0";
             lnk.Save();
         }
@@ -261,7 +272,7 @@ namespace ColorAssist
     {
         readonly NotifyIcon tray = new NotifyIcon();
         readonly Settings settings = Settings.Load();
-        ToolStripMenuItem miEnabled, miStartup, miCorrection, miPinkPop, miCustom, miSimulate, miIntensity, miStartMenu;
+        ToolStripMenuItem miEnabled, miStartup, miCorrection, miPinkPop, miCustom, miSimulate, miIntensity, miStartMenu, miProtan, miDeutan;
         Icon iconOn, iconOff;
         AdvancedForm advanced;
         const int HOTKEY_ID = 0xC0A;
@@ -288,11 +299,17 @@ namespace ColorAssist
             menu.Items.Add(miEnabled);
             menu.Items.Add(new ToolStripSeparator());
 
+            var types = new ToolStripMenuItem("Color blindness type");
+            miProtan = new ToolStripMenuItem("Protanopia (red-weak / red-blind)", null, delegate { settings.Type = CvdType.Protanopia; Commit(); });
+            miDeutan = new ToolStripMenuItem("Deuteranopia (green-weak / green-blind)", null, delegate { settings.Type = CvdType.Deuteranopia; Commit(); });
+            types.DropDownItems.AddRange(new ToolStripItem[] { miProtan, miDeutan });
+            menu.Items.Add(types);
+
             var modes = new ToolStripMenuItem("Mode");
-            miCorrection = new ToolStripMenuItem("Protanopia correction (iPhone-style)", null, delegate { SetMode(FilterMode.Correction); });
+            miCorrection = new ToolStripMenuItem("Color correction (iPhone-style)", null, delegate { SetMode(FilterMode.Correction); });
             miPinkPop = new ToolStripMenuItem("Pink Pop (pinks/reds become vivid purple)", null, delegate { SetMode(FilterMode.PinkPop); });
             miCustom = new ToolStripMenuItem("Custom (from Advanced settings)", null, delegate { SetMode(FilterMode.Custom); });
-            miSimulate = new ToolStripMenuItem("Simulate protanopia (show others what you see)", null, delegate { SetMode(FilterMode.Simulate); });
+            miSimulate = new ToolStripMenuItem("Simulate color blindness (show others what you see)", null, delegate { SetMode(FilterMode.Simulate); });
             modes.DropDownItems.AddRange(new ToolStripItem[] { miCorrection, miPinkPop, miCustom, new ToolStripSeparator(), miSimulate });
             menu.Items.Add(modes);
 
@@ -374,6 +391,8 @@ namespace ColorAssist
         void RefreshMenu()
         {
             miEnabled.Checked = settings.Enabled;
+            miProtan.Checked = settings.Type == CvdType.Protanopia;
+            miDeutan.Checked = settings.Type == CvdType.Deuteranopia;
             miCorrection.Checked = settings.Mode == FilterMode.Correction;
             miPinkPop.Checked = settings.Mode == FilterMode.PinkPop;
             miCustom.Checked = settings.Mode == FilterMode.Custom;
@@ -384,7 +403,7 @@ namespace ColorAssist
             miStartMenu.Checked = StartMenu.Exists();
             tray.Icon = settings.Enabled ? iconOn : iconOff;
             string mode = settings.Mode == FilterMode.Correction ? "Correction" : settings.Mode == FilterMode.PinkPop ? "Pink Pop" : settings.Mode == FilterMode.Custom ? "Custom" : "Simulate";
-            tray.Text = "ColorAssist - " + (settings.Enabled ? mode : "Off") + "\nClick or Ctrl+Alt+F to toggle";
+            tray.Text = "ColorAssist - " + (settings.Enabled ? settings.Type + " / " + mode : "Off") + "\nClick or Ctrl+Alt+F to toggle";
         }
 
         void ShowAdvanced()
@@ -615,8 +634,8 @@ namespace ColorAssist
 
             var info = new Label
             {
-                Text = "Changes apply live to the whole screen. The filter takes the color information a protanope " +
-                       "can't see (mostly red) and moves it into channels you can see.",
+                Text = "Changes apply live to the whole screen (" + s.Type + "). The filter takes the color information you " +
+                       "can't see (red/green differences) and moves it into channels you can see.",
                 Location = new Point(16, 12), Size = new Size(528, 40)
             };
             Controls.Add(info);
@@ -707,7 +726,7 @@ namespace ColorAssist
             lBoost.Text = tbBoost.Value + "%";
         }
 
-        double[,] Matrix() { return ColorMath.Daltonize(s.Strength, s.RedBoost, s.RedToGreen, s.RedToBlue); }
+        double[,] Matrix() { return ColorMath.Daltonize(s.Type, s.Strength, s.RedBoost, s.RedToGreen, s.RedToBlue); }
 
         void Preview() { TrayApp.ApplyMatrix(Matrix()); if (swatches != null) swatches.Invalidate(); }
 
