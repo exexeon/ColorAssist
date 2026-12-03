@@ -116,7 +116,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -target:winexe -
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome, for example tritanopia support.
+Issues and pull requests are welcome.
 
 ## 📄 License
 
