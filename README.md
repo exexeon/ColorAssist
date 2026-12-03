@@ -104,7 +104,6 @@ No Visual Studio needed. The C# compiler that ships with Windows is enough:
 ```powershell
 # optional: regenerate the logo + icon
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo make-icon.cs; .\make-icon.exe docs\logo.png ColorAssist.ico
-4.0.30319c.exe -nologo make-icon.cs; .make-icon.exe docsogo.png ColorAssist.ico
 
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -target:winexe -optimize `
   -r:Microsoft.CSharp.dll -win32icon:ColorAssist.ico -resource:ColorAssist.ico,ColorAssist.ico `
