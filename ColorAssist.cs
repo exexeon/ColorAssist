@@ -17,8 +17,8 @@ using System.Reflection;
 [assembly: AssemblyProduct("ColorAssist")]
 [assembly: AssemblyCompany("Ahmed Asker")]
 [assembly: AssemblyCopyright("Made by Ahmed Asker - github.com/exexeon")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyFileVersion("1.2.2.0")]
 
 namespace ColorAssist
 {
@@ -412,7 +412,8 @@ namespace ColorAssist
             miStartMenu.Checked = StartMenu.Exists();
             tray.Icon = settings.Enabled ? iconOn : iconOff;
             string mode = settings.Mode == FilterMode.Correction ? "Correction" : settings.Mode == FilterMode.PinkPop ? "Pink Pop" : settings.Mode == FilterMode.Custom ? "Custom" : "Simulate";
-            tray.Text = "ColorAssist - " + (settings.Enabled ? settings.Type + " / " + mode : "Off") + "\nClick or Ctrl+Alt+F to toggle";
+            string tip = "ColorAssist: " + (settings.Enabled ? settings.Type + " / " + mode : "Off") + "\nCtrl+Alt+F toggles";
+            tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip; // older .NET caps tray text at 63 chars
         }
 
         void ShowAdvanced()
