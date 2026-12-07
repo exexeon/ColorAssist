@@ -375,6 +375,15 @@ namespace ColorAssist
 
         public Settings Settings { get { return settings; } }
 
+        // Windows 11 puts new tray icons in the hidden overflow (^), so say where we are
+        public void Announce(bool alreadyRunning)
+        {
+            tray.BalloonTipTitle = alreadyRunning ? "ColorAssist is already running" : "ColorAssist is running";
+            tray.BalloonTipText = "It lives in the system tray. If you don't see the icon, click the ^ arrow next to the clock. Ctrl+Alt+F toggles the filter.";
+            tray.BalloonTipIcon = ToolTipIcon.Info;
+            tray.ShowBalloonTip(5000);
+        }
+
         void SetEnabled(bool on) { settings.Enabled = on; Commit(); }
         void SetMode(FilterMode m) { settings.Mode = m; settings.Enabled = true; Commit(); }
 
@@ -762,17 +771,44 @@ namespace ColorAssist
         [STAThread]
         static void Main()
         {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => Crash(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
+
             bool created;
             using (var mutex = new Mutex(true, "ColorAssist_SingleInstance_Mutex", out created))
+            using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "ColorAssist_ShowSignal"))
             {
-                if (!created) return;
+                if (!created)
+                {
+                    // already running (often hidden in the tray overflow): tell that copy to announce itself
+                    showSignal.Set();
+                    return;
+                }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                var app = new TrayApp();
+                TrayApp app;
+                try { app = new TrayApp(); }
+                catch (Exception ex) { Crash(ex); return; }
+                ThreadPool.RegisterWaitForSingleObject(showSignal, delegate
+                {
+                    try { app.BeginInvoke((MethodInvoker)delegate { app.Announce(true); }); } catch { }
+                }, null, -1, false);
+                app.Announce(false);
                 Application.Run(app);
                 // safety net: always restore normal colors on exit
                 TrayApp.ApplyMatrix(ColorMath.Identity());
             }
+        }
+
+        static void Crash(Exception ex)
+        {
+            string log = Path.Combine(Path.GetTempPath(), "ColorAssist-error.txt");
+            try { File.WriteAllText(log, DateTime.Now + "\r\n" + ex); } catch { }
+            try { TrayApp.ApplyMatrix(ColorMath.Identity()); } catch { }
+            MessageBox.Show("ColorAssist hit an error and has to close:\n\n" + (ex != null ? ex.Message : "unknown error") +
+                "\n\nDetails were saved to:\n" + log, "ColorAssist", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Environment.Exit(1);
         }
     }
 }
